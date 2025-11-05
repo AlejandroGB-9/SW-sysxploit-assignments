@@ -30,7 +30,7 @@ echo
 echo Run the following command to run the app:
 echo python vuln_app_all.py
 echo
-echo Open the your browser on 'http//127.0.0.1:5000' to access the app.
+echo Open your browser on 'http//127.0.0.1:5000' to access the app.
 echo
 echo To exit the virtual environment type the following command on your terminal:
 echo call venv\Scripts\deactivate.bat
