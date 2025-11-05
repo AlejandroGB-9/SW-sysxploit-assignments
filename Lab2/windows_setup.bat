@@ -1,7 +1,7 @@
 @echo off
 
 :: Check if Python 3.8 or higher is installed
-python --version 2>nul | findstr /r "Python 3.[8-9]" >nul
+python --version 2>nul | findstr /r "Python 3\.[8-9][0-9]*" >nul
 if errorlevel 1 (
     echo Error: Python 3.8 or higher is required.
     exit /b 1
