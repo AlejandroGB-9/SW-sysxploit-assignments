@@ -1,13 +1,6 @@
 @echo off
 
 :: Function to delete a file if it exists
-if exist "counter.txt" (
-    echo Deleting file: counter.txt
-    del "counter.txt"
-) else (
-    echo File not found: counter.txt
-)
-
 if exist "app.db" (
     echo Deleting file: app.db
     del "app.db"
@@ -15,11 +8,11 @@ if exist "app.db" (
     echo File not found: app.db
 )
 
-if exist "vuln_app_all.py" (
-    echo Deleting file: vuln_app_all.py
-    del "vuln_app_all.py"
+if exist "vulnApp.py" (
+    echo Deleting file: vulnApp.py
+    del "vulnApp.py"
 ) else (
-    echo File not found: vuln_app_all.py
+    echo File not found: vulnApp.py
 )
 
 if exist "windows_setup.bat" (
@@ -70,6 +63,13 @@ if exist "venv" (
     rmdir /s /q "venv"
 ) else (
     echo Directory not found: venv
+)
+
+if exist "static" (
+    echo Deleting directory: static
+    rmdir /s /q "static"
+) else (
+    echo Directory not found: static
 )
 
 :: Schedule the batch file for deletion

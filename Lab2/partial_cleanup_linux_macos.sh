@@ -21,7 +21,6 @@ delete_directory() {
 }
 
 # Cleanup files and directories
-delete_file "counter.txt"
 delete_file "app.db"
 delete_directory "uploads"
 delete_directory "venv"

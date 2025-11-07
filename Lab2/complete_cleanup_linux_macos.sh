@@ -21,9 +21,8 @@ delete_directory() {
 }
 
 # Cleanup files and directories
-delete_file "counter.txt"
 delete_file "app.db"
-delete_file "vuln_app_all.py"
+delete_file "vulnApp.py"
 delete_file "linux_macOS_setup.sh"
 delete_file "windows_setup.bat"
 delete_file "partial_cleanup_windows.bat"
@@ -31,6 +30,7 @@ delete_file "partial_cleanup_linux_macos.sh"
 delete_file "complete_cleanup_windows.bat"
 delete_directory "uploads"
 delete_directory "venv"
+delete_directory "static"
 
 # Schedule the script to delete itself
 echo "Scheduling script deletion..."

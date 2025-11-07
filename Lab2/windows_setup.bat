@@ -28,7 +28,7 @@ echo Flask has been installed.
 echo Setup and activation complete. You can now run the app.
 echo
 echo Run the following command to run the app:
-echo python vuln_app_all.py
+echo python vulnApp.py
 echo
 echo Open your browser on 'http//127.0.0.1:5000' to access the app.
 echo

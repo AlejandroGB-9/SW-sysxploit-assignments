@@ -1,13 +1,6 @@
 @echo off
 
 :: Function to delete a file if it exists
-if exist "counter.txt" (
-    echo Deleting file: counter.txt
-    del "counter.txt"
-) else (
-    echo File not found: counter.txt
-)
-
 if exist "app.db" (
     echo Deleting file: app.db
     del "app.db"
