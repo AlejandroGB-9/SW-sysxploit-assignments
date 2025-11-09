@@ -1,6 +1,7 @@
 # app.py
 import os
 import sqlite3
+import re 
 from flask import Flask, request, redirect, url_for, session, g, render_template_string, send_from_directory
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -138,6 +139,17 @@ def index():
     return render_page(html, title="Home - uSocial")
 
 
+def validate_username(u):
+    if not u:
+        return False, "El nombre de usuario no puede estar vacío."
+    if len(u) < 3 or len(u) > 30:
+        return False, "El nombre de usuario debe tener entre 3 y 30 caracteres."
+    if not re.match(r'^[A-Za-z0-9_.-]+$', u):
+        return False, "Nombre de usuario inválido. Solo se permiten letras, números, '_' , '-' y '.'."
+    if u.lower() == 'admin':
+        return False, "El nombre de usuario 'admin' está reservado y no se puede registrar."
+    return True, ""
+
 # ---------------- Insecure Auth / SQL Injection ----------------
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -249,6 +261,16 @@ def messages():
     html += "</ul>"
     return render_page(html, title="Messages")
 
+# ---------------- Insecure File Upload / Serving ----------------
+ALLOWED_EXTENSIONS = {'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'doc', 'docx'}  # allowed last extensions
+
+def allowed_file(filename):
+    # Get the last extension after the final dot
+    if '.' not in filename:
+        return False
+    ext = filename.rsplit('.', 1)[1].lower()  # only the last extension
+    return ext in ALLOWED_EXTENSIONS
+
 
 # ---------------- Insecure File Upload / Serving ----------------
 @app.route('/upload', methods=['GET', 'POST'])
@@ -259,6 +281,10 @@ def upload():
         f = request.files.get('file')
         if not f:
             return render_page("<h2>No file</h2><p>Please choose a file</p>", title="Upload")
+        
+        if not allowed_file(filename):
+            return render_page("<h2>Invalid file type</h2><p>Only allowed document/image types.</p>", title="Upload")
+        
         from werkzeug.utils import secure_filename
         filename = secure_filename(f.filename)
         target = os.path.join(UPLOAD_FOLDER, filename)
@@ -278,6 +304,8 @@ def upload():
 
 @app.route('/uploads/<path:fname>')
 def uploaded_file(fname):
+    if not allowed_file(fname):
+      return render_page("<h2>Invalid file type</h2><p>Only allowed document/image types.</p>", title="Upload")
     # VULN: serving uploaded files directly from uploads folder (intentional)
     return send_from_directory(UPLOAD_FOLDER, fname, as_attachment=False)
 
