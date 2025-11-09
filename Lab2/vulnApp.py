@@ -2,6 +2,8 @@
 import os
 import sqlite3
 import re 
+import hashlib
+from datetime import datetime
 from flask import Flask, request, redirect, url_for, session, g, render_template_string, send_from_directory
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -11,7 +13,7 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 app = Flask(__name__)
 # INSECURE: development secret in code (intentional for this lab)
-app.secret_key = 'insecure_dev_secret_change_me'
+app.secret_key = 'uSoc1a4l_Password'
 
 # --- Base HTML (no logo) ---
 BASE_HTML = """
@@ -139,24 +141,31 @@ def index():
     return render_page(html, title="Home - uSocial")
 
 
-def validate_username(u):
+def validate_text(u):
     if not u:
         return False, "El nombre de usuario no puede estar vacío."
     if len(u) < 3 or len(u) > 30:
         return False, "El nombre de usuario debe tener entre 3 y 30 caracteres."
-    if not re.match(r'^[A-Za-z0-9_.-]+$', u):
+    if not re.match(r"^[A-Za-z0-9_.\-=' ]+$", u):
         return False, "Nombre de usuario inválido. Solo se permiten letras, números, '_' , '-' y '.'."
     if u.lower() == 'admin':
         return False, "El nombre de usuario 'admin' está reservado y no se puede registrar."
     return True, ""
+
+def setCookie(hash:str):
+    return f"""
+              <script>
+              var cookieValue = "{hash}";
+              localStorage.setItem('sessionId', cookieValue);
+              </script>
+              """
 
 # ---------------- Insecure Auth / SQL Injection ----------------
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     # If logged in, don't show register (separate flows)
     if 'username' in session:
-        return redirect(url_for('index'))
-
+        return redirect(url_for('index')) 
     if request.method == 'POST':
         u = request.form.get('username', '')
         p = request.form.get('password', '')
@@ -164,9 +173,13 @@ def register():
         cur = con.cursor()
         # VULN: SQL injection via direct formatting; storing plaintext passwords (intentional)
         try:
+            if not validate_text(u) or not validate_text(p):
+              raise Exception("Invalidate string")
             cur.execute("INSERT INTO users (username, password) VALUES ('%s', '%s');" % (u, p))
             con.commit()
-            return render_page("<h2>Registered</h2><p>Account created. <a href='/login'>Login</a></p>", title="Registered")
+            hash_object = hashlib.sha256(app.secret_key.encode())  # encode() converts string to bytes
+            hex_dig = hash_object.hexdigest()  # Get the hexadecimal representation
+            return render_page(setCookie(hex_dig) + "<h2>Registered</h2><p>Account created. <a href='/login'>Login</a></p>", title="Registered")
         except Exception as e:
             return render_page("<h2>Error registering</h2><p class='alert alert-danger'>%s</p>" % str(e), title="Error")
     html = """
@@ -194,6 +207,8 @@ def login():
         # VULN: SQL injection - unsafe construction (intentional)
         query = "SELECT * FROM users WHERE username = '%s' AND password = '%s';" % (u, p)
         try:
+            if not validate_text(u) or not validate_text(p):
+              raise Exception("Invalidate string")
             cur.execute(query)
             row = cur.fetchone()
         except Exception as e:
