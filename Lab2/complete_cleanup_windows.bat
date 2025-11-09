@@ -50,6 +50,13 @@ if exist "complete_cleanup_linux_macos.sh" (
     echo File not found: complete_cleanup_linux_macos.sh
 )
 
+if exist "100451059_100542779.zip" (
+    echo Deleting file: 100451059_100542779.zip
+    del "100451059_100542779.zip"
+) else (
+    echo File not found: 100451059_100542779.zip
+)
+
 :: Function to delete a directory if it exists
 if exist "uploads" (
     echo Deleting directory: uploads
