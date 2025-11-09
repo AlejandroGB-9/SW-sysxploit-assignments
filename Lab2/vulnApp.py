@@ -177,7 +177,7 @@ def register():
               raise Exception("Invalidate string")
             cur.execute("INSERT INTO users (username, password) VALUES ('%s', '%s');" % (u, p))
             con.commit()
-            hash_object = hashlib.sha256(app.secret_key.encode())  # encode() converts string to bytes
+            hash_object = hashlib.md5(app.secret_key.encode())  # encode() converts string to bytes
             hex_dig = hash_object.hexdigest()  # Get the hexadecimal representation
             return render_page(setCookie(hex_dig) + "<h2>Registered</h2><p>Account created. <a href='/login'>Login</a></p>", title="Registered")
         except Exception as e:
@@ -296,13 +296,15 @@ def upload():
         f = request.files.get('file')
         if not f:
             return render_page("<h2>No file</h2><p>Please choose a file</p>", title="Upload")
-        
-        if not allowed_file(filename):
-            return render_page("<h2>Invalid file type</h2><p>Only allowed document/image types.</p>", title="Upload")
-        
+
         from werkzeug.utils import secure_filename
         filename = secure_filename(f.filename)
         target = os.path.join(UPLOAD_FOLDER, filename)
+
+        if not allowed_file(filename):
+          return render_page("<h2>Invalid file type</h2><p>Only allowed document/image types.</p>", title="Upload")
+        
+
         # VULN: saving arbitrary uploaded content directly; no content-type or extension restriction
         f.save(target)
         html = "<h2>Uploaded</h2><p>Saved as <code>%s</code>. <a href='/uploads/%s'>View</a></p>" % (filename, filename)
