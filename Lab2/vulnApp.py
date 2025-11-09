@@ -1,10 +1,11 @@
-# app.py
 import os
 import sqlite3
 import re 
 import hashlib
 from datetime import datetime
 from flask import Flask, request, redirect, url_for, session, g, render_template_string, send_from_directory
+
+#Folders and DB creation for app functioning
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(APP_DIR, 'app.db')
@@ -15,7 +16,7 @@ app = Flask(__name__)
 # INSECURE: development secret in code (intentional for this lab)
 app.secret_key = 'uSoc1a4l_Password'
 
-# --- Base HTML (no logo) ---
+# HTML for webpage serving and creation
 BASE_HTML = """
 <!doctype html>
 <html lang="en">
@@ -73,10 +74,11 @@ BASE_HTML = """
 </html>
 """
 
+# Function for webpage rendering + style.css
 def render_page(content, title=None):
     return render_template_string(BASE_HTML, content=content, title=title)
 
-# --- DB helpers ---
+#DB creation + default users
 def init_db():
     con = sqlite3.connect(DB_PATH)
     cur = con.cursor()
@@ -95,29 +97,30 @@ def init_db():
       );
     ''')
     try:
-        cur.execute("INSERT INTO users (username, password) VALUES ('alice', 'password123');")
+        cur.execute("INSERT INTO users (username, password) VALUES ('alice', 'iloveyou');")
         cur.execute("INSERT INTO users (username, password) VALUES ('admin', 'admin');")
     except:
         pass
     con.commit()
     con.close()
 
+#Function to get DB for query execution
 def get_db():
     if 'db' not in g:
         g.db = sqlite3.connect(DB_PATH)
     return g.db
 
+#Function to close DB after termination
 @app.teardown_appcontext
 def close_db(error):
     db = g.pop('db', None)
     if db is not None:
         db.close()
 
-# ---------- Routes ----------
-
+#Home page route for webpage: INDEX
 @app.route('/')
 def index():
-    # Protected: requires login
+    #User login required for directed access
     if 'username' not in session:
         return redirect(url_for('login'))
 
@@ -140,30 +143,22 @@ def index():
     """
     return render_page(html, title="Home - uSocial")
 
-
+#Credentials validation
 def validate_text(u):
     if not u:
-        return False, "El nombre de usuario no puede estar vacío."
+        return False, "Los campos no pueden estar vacíos."
     if len(u) < 3 or len(u) > 30:
-        return False, "El nombre de usuario debe tener entre 3 y 30 caracteres."
+        return False, "El nombre de usuario o contraseña debe tener entre 3 y 30 caracteres."
     if not re.match(r"^[A-Za-z0-9_.\-=' ]+$", u):
-        return False, "Nombre de usuario inválido. Solo se permiten letras, números, '_' , '-' y '.'."
+        return False, "Nombre de usuario o contraseña inválida. Solo se permiten letras, números, '_' , '-' y '.'."
     if u.lower() == 'admin':
-        return False, "El nombre de usuario 'admin' está reservado y no se puede registrar."
+        return False, "El nombre de usuario o contraseña está reservado y no se puede registrar."
     return True, ""
 
-def setCookie(hash:str):
-    return f"""
-              <script>
-              var cookieValue = "{hash}";
-              localStorage.setItem('sessionId', cookieValue);
-              </script>
-              """
-
-# ---------------- Insecure Auth / SQL Injection ----------------
+#Register form of webpage -> (Insecure Auth / SQL Injection vulnerable)
 @app.route('/register', methods=['GET', 'POST'])
 def register():
-    # If logged in, don't show register (separate flows)
+    #If user already logged, register form not shown
     if 'username' in session:
         return redirect(url_for('index')) 
     if request.method == 'POST':
@@ -171,15 +166,13 @@ def register():
         p = request.form.get('password', '')
         con = get_db()
         cur = con.cursor()
-        # VULN: SQL injection via direct formatting; storing plaintext passwords (intentional)
+        #SQL injection vulnerable via direct formatting and storing plaintext passwords
         try:
             if not validate_text(u) or not validate_text(p):
               raise Exception("Invalidate string")
             cur.execute("INSERT INTO users (username, password) VALUES ('%s', '%s');" % (u, p))
             con.commit()
-            hash_object = hashlib.md5(app.secret_key.encode())  # encode() converts string to bytes
-            hex_dig = hash_object.hexdigest()  # Get the hexadecimal representation
-            return render_page(setCookie(hex_dig) + "<h2>Registered</h2><p>Account created. <a href='/login'>Login</a></p>", title="Registered")
+            return render_page("<h2>Registered</h2><p>Account created. <a href='/login'>Login</a></p>", title="Registered")
         except Exception as e:
             return render_page("<h2>Error registering</h2><p class='alert alert-danger'>%s</p>" % str(e), title="Error")
     html = """
@@ -192,10 +185,10 @@ def register():
     """
     return render_page(html, title="Register")
 
-
+#Login form of webpage -> (Insecure Auth / SQL Injection vulnerable)
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    # If already logged in, redirect to home
+    #If user already logged, login form not shown, direct access to webpage
     if 'username' in session:
         return redirect(url_for('index'))
 
@@ -204,7 +197,7 @@ def login():
         p = request.form.get('password', '')
         con = get_db()
         cur = con.cursor()
-        # VULN: SQL injection - unsafe construction (intentional)
+        #SQL injection vulnerable, unsafe construction
         query = "SELECT * FROM users WHERE username = '%s' AND password = '%s';" % (u, p)
         try:
             if not validate_text(u) or not validate_text(p):
@@ -214,7 +207,7 @@ def login():
         except Exception as e:
             return render_page("<h2>DB error</h2><p class='muted'>%s</p>" % str(e), title="DB Error")
         if row:
-            # INSECURE: weak session handling, no session regeneration
+            #Weak session handling, no session regeneration
             session['username'] = u
             return redirect(url_for('index'))
         else:
@@ -230,14 +223,14 @@ def login():
     """
     return render_page(html, title="Sign in")
 
-
+#Log out
 @app.route('/logout')
 def logout():
     session.pop('username', None)
     return redirect(url_for('login'))
 
 
-# ---------------- Stored XSS (messages / comment) ----------------
+#Comments functionality of webpage -> Stored XSS vulnerable
 @app.route('/comment', methods=['GET', 'POST'])
 def comment():
     if 'username' not in session:
@@ -246,7 +239,7 @@ def comment():
         comment = request.form.get('comment', '')
         con = get_db()
         cur = con.cursor()
-        # VULN: storing user comment without sanitization (stored XSS)
+        #Stored XSS vulnerable: storing user comment without sanitization
         cur.execute("INSERT INTO messages (user, comment) VALUES ('%s', '%s');" % (session['username'], comment))
         con.commit()
         return redirect(url_for('messages'))
@@ -260,7 +253,7 @@ def comment():
     """
     return render_page(html, title="New Comment")
 
-
+#Message functionality and display on webpage -> Stored XSS vulnerable
 @app.route('/messages')
 def messages():
     if 'username' not in session:
@@ -269,14 +262,14 @@ def messages():
     cur = con.cursor()
     cur.execute("SELECT user, comment FROM messages ORDER BY id DESC LIMIT 50;")
     rows = cur.fetchall()
-    # VULN: rendering message content without escaping (intentional)
+    #Stored XSS vulnerable: rendering message content without escaping
     html = "<h2>&#x1F48C; Messages</h2><ul class='messages'>"
     for user, comment in rows:
         html += "<li><div class='meta'><strong>%s</strong></div><div class='msg'>%s</div></li>" % (user, comment)
     html += "</ul>"
     return render_page(html, title="Messages")
 
-# ---------------- Insecure File Upload / Serving ----------------
+#Upload functionality to webpage + simple input file validations (extensions) -> Insecure File Upload / Serving
 ALLOWED_EXTENSIONS = {'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'doc', 'docx'}  # allowed last extensions
 
 def allowed_file(filename):
@@ -286,8 +279,6 @@ def allowed_file(filename):
     ext = filename.rsplit('.', 1)[1].lower()  # only the last extension
     return ext in ALLOWED_EXTENSIONS
 
-
-# ---------------- Insecure File Upload / Serving ----------------
 @app.route('/upload', methods=['GET', 'POST'])
 def upload():
     if 'username' not in session:
@@ -304,8 +295,7 @@ def upload():
         if not allowed_file(filename):
           return render_page("<h2>Invalid file type</h2><p>Only allowed document/image types.</p>", title="Upload")
         
-
-        # VULN: saving arbitrary uploaded content directly; no content-type or extension restriction
+        #Saving arbitrary uploaded content directly and no content-type or further extension restrictions performed
         f.save(target)
         html = "<h2>Uploaded</h2><p>Saved as <code>%s</code>. <a href='/uploads/%s'>View</a></p>" % (filename, filename)
         return render_page(html, title="Uploaded")
@@ -323,18 +313,18 @@ def upload():
 def uploaded_file(fname):
     if not allowed_file(fname):
       return render_page("<h2>Invalid file type</h2><p>Only allowed document/image types.</p>", title="Upload")
-    # VULN: serving uploaded files directly from uploads folder (intentional)
+    #Serving uploaded files directly from uploads folder
     return send_from_directory(UPLOAD_FOLDER, fname, as_attachment=False)
 
 
-# ---------------- Command injection demo (dangerous) ----------------
+#Administrator command line -> Command injection
 @app.route('/run', methods=['GET', 'POST'])
 def run_cmd():
     if 'username' not in session:
         return redirect(url_for('login'))
     user = session['username']
 
-    # Page is visible to any logged-in user, but only admin can execute commands
+    #Page is visible to any logged-in user, but only admin can execute commands
     if user != 'admin':
         html = """
         <h2>Admin command runner</h2>
@@ -348,10 +338,10 @@ def run_cmd():
         """
         return render_page(html, title="Admin Runner")
 
-    # admin may POST commands (INSECURE: command injection)
+    #Command injection: admin user (administrator) execute commands directly on the machine
     if request.method == 'POST':
         cmd = request.form.get('cmd', '')
-        # VULN: passing user input directly to os.system (intentional)
+        #Passing user input directly to system
         res = os.system(cmd)
         html = "<h2>Command executed</h2><p class='muted'>Return code: %s</p><p><a href='/run'>Back</a></p>" % res
         return render_page(html, title="Command result")
@@ -368,7 +358,7 @@ def run_cmd():
     return render_page(html, title="Admin Runner")
 
 
-# --- Initialize and run ---
+#Application initialization and web hosting
 if __name__ == '__main__':
     init_db()
     app.run(host='127.0.0.1', port=5000, debug=True)
